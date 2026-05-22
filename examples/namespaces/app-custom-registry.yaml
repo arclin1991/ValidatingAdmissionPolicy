@@ -1,0 +1,7 @@
+# 透過 annotation 覆寫允許的 registry 清單（逗號分隔，勿加空白）
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-custom-registry
+  annotations:
+    policy.vks.io/allowed-registries: "harbor02.vks.lab,harbor03.vks.lab"

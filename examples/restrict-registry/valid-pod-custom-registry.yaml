@@ -1,0 +1,14 @@
+# 預期：在 app-custom-registry 建立成功（使用 annotation 允許的 harbor02）
+apiVersion: v1
+kind: Pod
+metadata:
+  name: valid-pod-custom-registry
+  namespace: app-custom-registry
+spec:
+  containers:
+    - name: app
+      image: harbor02.vks.lab/demo/app:v1
+      resources:
+        limits:
+          cpu: 100m
+          memory: 128Mi

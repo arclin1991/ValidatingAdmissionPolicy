@@ -1,0 +1,5 @@
+# 未設定 annotation，使用政策預設 registry：harbor01.vks.lab
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-default-registry

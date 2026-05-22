@@ -1,0 +1,14 @@
+# 預期：在 app-default-registry 建立成功（使用預設 harbor01）
+apiVersion: v1
+kind: Pod
+metadata:
+  name: valid-pod-default-registry
+  namespace: app-default-registry
+spec:
+  containers:
+    - name: app
+      image: harbor01.vks.lab/demo/nginx:1.25
+      resources:
+        limits:
+          cpu: 100m
+          memory: 128Mi

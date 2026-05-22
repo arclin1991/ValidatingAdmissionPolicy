@@ -1,0 +1,10 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-image-registry-by-namespace-binding
+spec:
+  policyName: restrict-image-registry-by-namespace
+  validationActions:
+    - Deny
+  matchResources:
+    namespaceSelector: {}

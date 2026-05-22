@@ -1,0 +1,16 @@
+# 預期：建立失敗
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: invalid-cronjob
+  namespace: app-default-registry
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: cron
+              image: registry.k8s.io/pause:3.9

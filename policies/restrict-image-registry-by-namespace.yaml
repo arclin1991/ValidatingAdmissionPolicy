@@ -1,0 +1,154 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: restrict-image-registry-by-namespace
+spec:
+  failurePolicy: Fail
+
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources:
+          - pods
+
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources:
+          - deployments
+          - statefulsets
+          - daemonsets
+          - replicasets
+
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources:
+          - jobs
+          - cronjobs
+
+  variables:
+    # Namespace 白名單，這些 namespace 不檢查 image registry
+    - name: exemptNamespace
+      expression: >
+        namespaceObject != null &&
+        ["kube-system"].exists(ns,
+          namespaceObject.metadata.name == ns
+        )
+
+    # 預設允許的 Harbor / Registry
+    # 沒有設定 annotation 的 namespace 會使用這裡
+    - name: defaultRegistries
+      expression: >
+        ["harbor01.vks.lab"]
+
+    # 判斷 namespace 是否有自訂 allowed-registries annotation
+    - name: hasAllowedRegistryAnnotation
+      expression: >
+        namespaceObject != null &&
+        has(namespaceObject.metadata.annotations) &&
+        "policy.vks.io/allowed-registries" in namespaceObject.metadata.annotations
+
+    # 最終使用的 registry 清單
+    # 有 annotation 就用 namespace 設定
+    # 沒有 annotation 就用 defaultRegistries
+    - name: allowedRegistries
+      expression: >
+        variables.hasAllowedRegistryAnnotation
+        ? namespaceObject.metadata.annotations["policy.vks.io/allowed-registries"].split(",")
+        : variables.defaultRegistries
+
+  validations:
+    # Pod image 檢查
+    - expression: >
+        variables.exemptNamespace ||
+        object.kind != "Pod" ||
+        (
+          object.spec.containers.all(container,
+            variables.allowedRegistries.exists(registry,
+              container.image.startsWith(registry + "/")
+            )
+          ) &&
+          (
+            !has(object.spec.initContainers) ||
+            object.spec.initContainers.all(container,
+              variables.allowedRegistries.exists(registry,
+                container.image.startsWith(registry + "/")
+              )
+            )
+          ) &&
+          (
+            !has(object.spec.ephemeralContainers) ||
+            object.spec.ephemeralContainers.all(container,
+              variables.allowedRegistries.exists(registry,
+                container.image.startsWith(registry + "/")
+              )
+            )
+          )
+        )
+      message: "Pod image registry is not allowed in this namespace."
+
+    # Deployment / StatefulSet / DaemonSet / ReplicaSet image 檢查
+    - expression: >
+        variables.exemptNamespace ||
+        !(object.kind in ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet"]) ||
+        (
+          object.spec.template.spec.containers.all(container,
+            variables.allowedRegistries.exists(registry,
+              container.image.startsWith(registry + "/")
+            )
+          ) &&
+          (
+            !has(object.spec.template.spec.initContainers) ||
+            object.spec.template.spec.initContainers.all(container,
+              variables.allowedRegistries.exists(registry,
+                container.image.startsWith(registry + "/")
+              )
+            )
+          )
+        )
+      message: "Workload image registry is not allowed in this namespace."
+
+    # Job image 檢查
+    - expression: >
+        variables.exemptNamespace ||
+        object.kind != "Job" ||
+        (
+          object.spec.template.spec.containers.all(container,
+            variables.allowedRegistries.exists(registry,
+              container.image.startsWith(registry + "/")
+            )
+          ) &&
+          (
+            !has(object.spec.template.spec.initContainers) ||
+            object.spec.template.spec.initContainers.all(container,
+              variables.allowedRegistries.exists(registry,
+                container.image.startsWith(registry + "/")
+              )
+            )
+          )
+        )
+      message: "Job image registry is not allowed in this namespace."
+
+    # CronJob image 檢查
+    - expression: >
+        variables.exemptNamespace ||
+        object.kind != "CronJob" ||
+        (
+          object.spec.jobTemplate.spec.template.spec.containers.all(container,
+            variables.allowedRegistries.exists(registry,
+              container.image.startsWith(registry + "/")
+            )
+          ) &&
+          (
+            !has(object.spec.jobTemplate.spec.template.spec.initContainers) ||
+            object.spec.jobTemplate.spec.template.spec.initContainers.all(container,
+              variables.allowedRegistries.exists(registry,
+                container.image.startsWith(registry + "/")
+              )
+            )
+          )
+        )
+      message: "CronJob image registry is not allowed in this namespace."
