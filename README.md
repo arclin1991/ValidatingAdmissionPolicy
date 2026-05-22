@@ -1,73 +1,82 @@
-# ValidatingAdmissionPolicy — 依 Namespace 限制 Image Registry
+# ValidatingAdmissionPolicy — Restrict Image Registry by Namespace
 
-本專案以 Kubernetes **ValidatingAdmissionPolicy (VAP)** 驗證工作負載的容器映像檔，必須來自允許的私有 Registry（Harbor）。允許清單可依 **Namespace annotation** 覆寫，並支援 **Namespace 白名單豁免**。
+This project uses Kubernetes **ValidatingAdmissionPolicy (VAP)** to ensure workload container images come from allowed private registries (Harbor). The allow list can be overridden per **Namespace annotation**, with support for **Namespace exemption**.
 
-## 需求
+## Prerequisites
 
-| 項目 | 說明 |
-|------|------|
-| Kubernetes | 1.26+（建議 1.28+） |
-| 功能 | `ValidatingAdmissionPolicy` 已啟用 |
-| 工具 | `kubectl` |
+| Item | Description |
+|------|-------------|
+| Kubernetes | 1.26+ (1.28+ recommended) |
+| Feature | `ValidatingAdmissionPolicy` enabled |
+| Tools | `git`, `kubectl`, `bash` |
 
-## 目錄結構
+## Clone the repository
+
+```bash
+git clone https://github.com/arclin1991/ValidatingAdmissionPolicy.git
+cd ValidatingAdmissionPolicy
+```
+
+All commands below assume you are in the **repository root** (the directory that contains `policies/`, `bindings/`, and `examples/`).
+
+## Directory layout
 
 ```
 .
 ├── policies/
-│   └── restrict-image-registry-by-namespace.yaml    # VAP 政策定義
+│   └── restrict-image-registry-by-namespace.yaml
 ├── bindings/
 │   └── restrict-image-registry-by-namespace-binding.yaml
 ├── examples/
-│   ├── namespaces/          # 測試用 Namespace（預設 / 自訂 registry）
-│   └── restrict-registry/   # 通過與拒絕的 Pod、Deployment、Job 等範例
+│   ├── namespaces/          # Test namespaces (default / custom registry)
+│   └── restrict-registry/   # Pass and deny examples (Pod, Deployment, Job, …)
 └── scripts/
-    ├── apply-policy.ps1     # 套用政策與綁定
-    └── test-policy.ps1      # 依序執行測試範例
+    ├── apply-policy.sh      # Apply policy and binding
+    └── test-policy.sh       # Run test manifests in order
 ```
 
-## 政策行為說明
+## Policy behavior
 
-### 1. 檢查範圍
+### 1. Scope
 
-對以下資源的 **CREATE / UPDATE** 進行驗證：
+Validates **CREATE** and **UPDATE** for:
 
-| API Group | 資源 |
-|-----------|------|
+| API Group | Resources |
+|-----------|-----------|
 | `""` | `pods` |
 | `apps` | `deployments`, `statefulsets`, `daemonsets`, `replicasets` |
 | `batch` | `jobs`, `cronjobs` |
 
-### 2. 映像檔格式規則
+### 2. Image format
 
-容器映像必須以 **`{registry}/`** 為前綴，且 `registry` 在允許清單內。
+Container images must start with **`{registry}/`**, where `registry` is in the allow list.
 
-| 映像範例 | 結果（預設 namespace） |
-|----------|------------------------|
-| `harbor01.vks.lab/demo/nginx:1.25` | 通過 |
-| `harbor01.vks.lab/demo/nginx` | 通過 |
-| `docker.io/library/nginx:latest` | 拒絕 |
-| `nginx:latest` | 拒絕（無 registry 前綴） |
+| Image example | Result (default namespace) |
+|---------------|----------------------------|
+| `harbor01.vks.lab/demo/nginx:1.25` | Allow |
+| `harbor01.vks.lab/demo/nginx` | Allow |
+| `docker.io/library/nginx:latest` | Deny |
+| `nginx:latest` | Deny (no registry prefix) |
 
-### 3. 允許的 Registry 來源（優先順序）
+### 3. Allowed registries (priority)
 
 ```
-Namespace 白名單豁免？
-  └─ 是 → 不檢查
-  └─ 否 → Namespace 有 annotation policy.vks.io/allowed-registries？
-            └─ 是 → 使用 annotation 值（逗號分隔）
-            └─ 否 → 使用預設 ["harbor01.vks.lab"]
+Namespace exempt?
+  └─ yes → skip check
+  └─ no  → Namespace has annotation policy.vks.io/allowed-registries?
+            └─ yes → use annotation value (comma-separated)
+            └─ no  → use default ["harbor01.vks.lab"]
 ```
 
-### 4. Namespace 白名單（豁免）
+### 4. Exempt namespaces
 
-以下 Namespace **不檢查** image registry（變數 `exemptNamespace`）：
+These namespaces are **not** checked (`exemptNamespace`):
 
 - `kube-system`
 
-### 5. Namespace 自訂 Registry
+### 5. Per-namespace custom registries
 
-在 Namespace 加上 annotation 可覆寫允許清單：
+Override the allow list on the Namespace:
 
 ```yaml
 metadata:
@@ -75,94 +84,93 @@ metadata:
     policy.vks.io/allowed-registries: "harbor02.vks.lab,harbor03.vks.lab"
 ```
 
-> 多個 registry 以**逗號分隔，不要加空白**。
+> Use comma-separated values **without spaces**.
 
-### 6. 驗證失敗訊息
+### 6. Denial messages
 
-| 資源類型 | message |
+| Resource | Message |
 |----------|---------|
 | Pod | `Pod image registry is not allowed in this namespace.` |
-| Deployment 等 | `Workload image registry is not allowed in this namespace.` |
+| Deployment, etc. | `Workload image registry is not allowed in this namespace.` |
 | Job | `Job image registry is not allowed in this namespace.` |
 | CronJob | `CronJob image registry is not allowed in this namespace.` |
 
-`failurePolicy: Fail` — 驗證器異常時會**拒絕**請求。
+`failurePolicy: Fail` — requests are **denied** if the validator fails.
 
-## 部署步驟
+## Deployment
 
-### 步驟 1：套用政策與綁定
+### Step 1: Apply policy and binding
 
-```powershell
-cd "C:\Users\linsh\OneDrive\Desktop\陸華\專案\第一銀行"
-.\scripts\apply-policy.ps1
+```bash
+./scripts/apply-policy.sh
 ```
 
-或手動：
+Or manually:
 
-```powershell
-kubectl apply -f policies/restrict-image-registry-by-namespace.yaml
-kubectl apply -f bindings/restrict-image-registry-by-namespace-binding.yaml
+```bash
+kubectl apply -f ./policies/restrict-image-registry-by-namespace.yaml
+kubectl apply -f ./bindings/restrict-image-registry-by-namespace-binding.yaml
 ```
 
-確認：
+Verify:
 
-```powershell
+```bash
 kubectl get validatingadmissionpolicy restrict-image-registry-by-namespace
 kubectl get validatingadmissionpolicybinding restrict-image-registry-by-namespace-binding
 ```
 
-### 步驟 2：建立測試 Namespace
+### Step 2: Create test namespaces
 
-```powershell
-kubectl apply -f examples/namespaces/
+```bash
+kubectl apply -f ./examples/namespaces/
 ```
 
-| Namespace | 說明 |
-|-----------|------|
-| `app-default-registry` | 無 annotation，使用預設 `harbor01.vks.lab` |
-| `app-custom-registry` | annotation 允許 `harbor02.vks.lab`, `harbor03.vks.lab` |
+| Namespace | Description |
+|-----------|-------------|
+| `app-default-registry` | No annotation; uses default `harbor01.vks.lab` |
+| `app-custom-registry` | Annotation allows `harbor02.vks.lab`, `harbor03.vks.lab` |
 
-### 步驟 3：執行測試
+### Step 3: Run tests
 
-```powershell
-.\scripts\test-policy.ps1
+```bash
+./scripts/test-policy.sh
 ```
 
-或手動逐一套用 `examples/restrict-registry/` 下的 YAML，觀察成功 / 失敗是否符合下表。
+Or apply manifests under `./examples/restrict-registry/` one by one and compare results to the table below.
 
-## 測試範例對照表
+## Test manifest reference
 
-| 檔案 | 資源 | Namespace | 預期結果 |
-|------|------|-----------|----------|
-| `valid-pod.yaml` | Pod | `app-default-registry` | 成功 |
-| `invalid-pod.yaml` | Pod | `app-default-registry` | 拒絕 |
-| `valid-pod-custom-registry.yaml` | Pod | `app-custom-registry` | 成功 |
-| `invalid-pod-custom-registry.yaml` | Pod | `app-custom-registry` | 拒絕 |
-| `valid-deployment.yaml` | Deployment | `app-default-registry` | 成功 |
-| `invalid-deployment.yaml` | Deployment | `app-default-registry` | 拒絕 |
-| `valid-statefulset.yaml` | StatefulSet | `app-default-registry` | 成功 |
-| `valid-daemonset.yaml` | DaemonSet | `app-default-registry` | 成功 |
-| `invalid-replicaset.yaml` | ReplicaSet | `app-default-registry` | 拒絕 |
-| `valid-job.yaml` | Job | `app-default-registry` | 成功 |
-| `invalid-job.yaml` | Job | `app-default-registry` | 拒絕 |
-| `valid-cronjob.yaml` | CronJob | `app-default-registry` | 成功 |
-| `invalid-cronjob.yaml` | CronJob | `app-default-registry` | 拒絕 |
-| `exempt-kube-system-pod.yaml` | Pod | `kube-system` | 成功（豁免） |
+| File | Resource | Namespace | Expected |
+|------|----------|-----------|----------|
+| `valid-pod.yaml` | Pod | `app-default-registry` | Allow |
+| `invalid-pod.yaml` | Pod | `app-default-registry` | Deny |
+| `valid-pod-custom-registry.yaml` | Pod | `app-custom-registry` | Allow |
+| `invalid-pod-custom-registry.yaml` | Pod | `app-custom-registry` | Deny |
+| `valid-deployment.yaml` | Deployment | `app-default-registry` | Allow |
+| `invalid-deployment.yaml` | Deployment | `app-default-registry` | Deny |
+| `valid-statefulset.yaml` | StatefulSet | `app-default-registry` | Allow |
+| `valid-daemonset.yaml` | DaemonSet | `app-default-registry` | Allow |
+| `invalid-replicaset.yaml` | ReplicaSet | `app-default-registry` | Deny |
+| `valid-job.yaml` | Job | `app-default-registry` | Allow |
+| `invalid-job.yaml` | Job | `app-default-registry` | Deny |
+| `valid-cronjob.yaml` | CronJob | `app-default-registry` | Allow |
+| `invalid-cronjob.yaml` | CronJob | `app-default-registry` | Deny |
+| `exempt-kube-system-pod.yaml` | Pod | `kube-system` | Allow (exempt) |
 
-### 手動測試範例
+### Manual test examples
 
-```powershell
-# 應成功
-kubectl apply -f examples/restrict-registry/valid-pod.yaml
+```bash
+# Should succeed
+kubectl apply -f ./examples/restrict-registry/valid-pod.yaml
 
-# 應失敗，例如：
+# Should fail, e.g.:
 # Error from server: ... Pod image registry is not allowed in this namespace.
-kubectl apply -f examples/restrict-registry/invalid-pod.yaml
+kubectl apply -f ./examples/restrict-registry/invalid-pod.yaml
 ```
 
-## 調整預設 Registry
+## Customize default registry
 
-編輯 `policies/restrict-image-registry-by-namespace.yaml` 中變數 `defaultRegistries`：
+Edit `defaultRegistries` in `./policies/restrict-image-registry-by-namespace.yaml`:
 
 ```yaml
 - name: defaultRegistries
@@ -170,24 +178,24 @@ kubectl apply -f examples/restrict-registry/invalid-pod.yaml
     ["harbor01.vks.lab"]
 ```
 
-修改後重新套用：
+Re-apply:
 
-```powershell
-kubectl apply -f policies/restrict-image-registry-by-namespace.yaml
+```bash
+kubectl apply -f ./policies/restrict-image-registry-by-namespace.yaml
 ```
 
-## 調整豁免 Namespace
+## Customize exempt namespaces
 
-編輯同檔案中變數 `exemptNamespace` 的陣列，例如加入 `kube-public`：
+Edit the `exemptNamespace` array in the same file, e.g. add `kube-public`:
 
 ```yaml
 ["kube-system", "kube-public"].exists(ns, namespaceObject.metadata.name == ns)
 ```
 
-## 生產環境建議
+## Production notes
 
-1. **先在測試叢集**驗證，確認現有工作負載映像皆符合 `registry/` 前綴規則。
-2. 綁定目前套用到**所有 Namespace**（`namespaceSelector: {}`）。若需限縮範圍，可改為：
+1. Validate on a **test cluster** first; ensure existing images match the `{registry}/` prefix rule.
+2. The binding applies to **all namespaces** (`namespaceSelector: {}`). To narrow scope:
 
    ```yaml
    matchResources:
@@ -198,19 +206,19 @@ kubectl apply -f policies/restrict-image-registry-by-namespace.yaml
            values: ["kube-system", "kube-public"]
    ```
 
-3. 為業務 Namespace 預先設定 `policy.vks.io/allowed-registries` annotation，避免誤用預設 registry。
-4. 變更政策前先用 `kubectl apply --dry-run=server` 驗證。
+3. Set `policy.vks.io/allowed-registries` on application namespaces to avoid relying on the default registry.
+4. Use `kubectl apply --dry-run=server` before changing the policy.
 
-## 清理
+## Cleanup
 
-```powershell
-kubectl delete -f examples/restrict-registry/ --ignore-not-found
-kubectl delete -f examples/namespaces/ --ignore-not-found
-kubectl delete -f bindings/restrict-image-registry-by-namespace-binding.yaml
-kubectl delete -f policies/restrict-image-registry-by-namespace.yaml
+```bash
+kubectl delete -f ./examples/restrict-registry/ --ignore-not-found
+kubectl delete -f ./examples/namespaces/ --ignore-not-found
+kubectl delete -f ./bindings/restrict-image-registry-by-namespace-binding.yaml
+kubectl delete -f ./policies/restrict-image-registry-by-namespace.yaml
 ```
 
-## 參考文件
+## References
 
 - [Validating Admission Policy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
 - [CEL in Kubernetes](https://kubernetes.io/docs/reference/using-api/cel/)
