@@ -1,0 +1,16 @@
+﻿# 預期：建立成功
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: valid-cronjob
+  namespace: app-default-registry
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: cron
+              image: vks-harbor01.vks.lab/nginx/nginx:1.27

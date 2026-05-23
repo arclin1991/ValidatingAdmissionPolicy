@@ -1,4 +1,4 @@
-# 預期：建立成功
+﻿# 預期：建立成功
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -17,4 +17,4 @@ spec:
     spec:
       containers:
         - name: app
-          image: harbor01.vks.lab/demo/db:1.0
+          image: vks-harbor01.vks.lab/nginx/nginx:1.27

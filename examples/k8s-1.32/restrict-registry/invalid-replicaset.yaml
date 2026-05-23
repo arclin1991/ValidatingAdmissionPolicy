@@ -1,0 +1,19 @@
+# 預期：建立失敗（ReplicaSet 由 Deployment 管理時通常不需手動建立，此檔供獨立測試）
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: invalid-replicaset
+  namespace: app-default-registry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rs-demo
+  template:
+    metadata:
+      labels:
+        app: rs-demo
+    spec:
+      containers:
+        - name: app
+          image: docker.io/library/busybox:latest

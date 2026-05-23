@@ -1,0 +1,13 @@
+﻿# 預期：建立成功
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: valid-job
+  namespace: app-default-registry
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: batch
+          image: vks-harbor01.vks.lab/nginx/nginx:1.27

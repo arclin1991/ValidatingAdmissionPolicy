@@ -1,0 +1,24 @@
+﻿# 1.35+: VAP PASS + meets Pod Security restricted
+apiVersion: v1
+kind: Pod
+metadata:
+  name: valid-pod-default-registry
+  namespace: app-default-registry
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: vks-harbor01.vks.lab/nginx/nginx:1.27
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        limits:
+          cpu: 100m
+          memory: 128Mi

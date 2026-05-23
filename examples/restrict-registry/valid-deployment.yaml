@@ -1,4 +1,4 @@
-# 預期：建立成功
+﻿# 預期：建立成功
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: harbor01.vks.lab/demo/web:2.0
+          image: vks-harbor01.vks.lab/nginx/nginx:1.27
           resources:
             limits:
               cpu: 200m

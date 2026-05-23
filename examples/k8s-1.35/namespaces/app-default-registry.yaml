@@ -1,0 +1,10 @@
+# 1.35+: 未設定 annotation，使用政策預設 registry：vks-harbor01.vks.lab
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-default-registry
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

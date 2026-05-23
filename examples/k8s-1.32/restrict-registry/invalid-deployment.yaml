@@ -1,0 +1,19 @@
+# 預期：建立失敗
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invalid-deployment
+  namespace: app-default-registry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      containers:
+        - name: app
+          image: gcr.io/google-samples/hello-app:1.0

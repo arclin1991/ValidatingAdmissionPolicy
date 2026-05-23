@@ -1,0 +1,13 @@
+# 預期：建立失敗
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: invalid-job
+  namespace: app-default-registry
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: batch
+          image: quay.io/prometheus/node-exporter:latest

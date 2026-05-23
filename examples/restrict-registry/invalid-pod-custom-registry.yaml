@@ -1,4 +1,4 @@
-# 預期：在 app-custom-registry 建立失敗（harbor01 不在此 namespace 允許清單）
+# 預期：在 app-custom-registry 建立失敗（harbor01 不在允許清單，僅 vks-harbor01）
 apiVersion: v1
 kind: Pod
 metadata:

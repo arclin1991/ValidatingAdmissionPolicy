@@ -1,4 +1,4 @@
-# 預期：建立成功
+﻿# 預期：建立成功
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -10,4 +10,4 @@ spec:
       restartPolicy: Never
       containers:
         - name: batch
-          image: harbor01.vks.lab/demo/batch:1.0
+          image: vks-harbor01.vks.lab/nginx/nginx:1.27

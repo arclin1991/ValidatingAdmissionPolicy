@@ -1,0 +1,26 @@
+﻿# 1.35+: VAP PASS + meets Pod Security restricted
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: valid-cronjob
+  namespace: app-default-registry
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: cron
+              image: vks-harbor01.vks.lab/nginx/nginx:1.27
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                capabilities:
+                  drop:
+                    - ALL

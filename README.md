@@ -28,11 +28,17 @@ All commands below assume you are in the **repository root** (the directory that
 ├── bindings/
 │   └── restrict-image-registry-by-namespace-binding.yaml
 ├── examples/
-│   ├── namespaces/          # Test namespaces (default / custom registry)
-│   └── restrict-registry/   # Pass and deny examples (Pod, Deployment, Job, …)
+│   ├── namespaces/              # Shared test namespaces
+│   ├── restrict-registry/       # Legacy path (same as k8s-1.32)
+│   ├── k8s-1.32/restrict-registry/   # VAP tests for Kubernetes ≤ 1.32
+│   └── k8s-1.35/                   # VAP tests + runnable workloads for ≥ 1.35
+│       ├── namespaces/             # app-default-registry, app-custom-registry, ivt
+│       └── restrict-registry/
 └── scripts/
-    ├── apply-policy.sh      # Apply policy and binding
-    └── test-policy.sh       # Run test manifests in order
+    ├── apply-policy.sh
+    ├── test-policy.sh         # Auto-detect or pass 1.32 / 1.35
+    ├── test-policy-1.32.sh
+    └── test-policy-1.35.sh
 ```
 
 ## Policy behavior
@@ -53,8 +59,8 @@ Container images must start with **`{registry}/`**, where `registry` is in the a
 
 | Image example | Result (default namespace) |
 |---------------|----------------------------|
-| `harbor01.vks.lab/demo/nginx:1.25` | Allow |
-| `harbor01.vks.lab/demo/nginx` | Allow |
+| `vks-harbor01.vks.lab/nginx/nginx:1.27` | Allow |
+| `vks-harbor01.vks.lab/nginx/nginx` | Allow |
 | `docker.io/library/nginx:latest` | Deny |
 | `nginx:latest` | Deny (no registry prefix) |
 
@@ -65,7 +71,7 @@ Namespace exempt?
   └─ yes → skip check
   └─ no  → Namespace has annotation policy.vks.io/allowed-registries?
             └─ yes → use annotation value (comma-separated)
-            └─ no  → use default ["harbor01.vks.lab"]
+            └─ no  → use default ["vks-harbor01.vks.lab"]
 ```
 
 ### 4. Exempt namespaces
@@ -81,7 +87,7 @@ Override the allow list on the Namespace:
 ```yaml
 metadata:
   annotations:
-    policy.vks.io/allowed-registries: "harbor02.vks.lab,harbor03.vks.lab"
+    policy.vks.io/allowed-registries: "vks-harbor01.vks.lab"
 ```
 
 > Use comma-separated values **without spaces**.
@@ -121,24 +127,37 @@ kubectl get validatingadmissionpolicybinding restrict-image-registry-by-namespac
 
 ### Step 2: Create test namespaces
 
+**Kubernetes 1.32 and below:**
+
 ```bash
 kubectl apply -f ./examples/namespaces/
 ```
 
-| Namespace | Description |
-|-----------|-------------|
-| `app-default-registry` | No annotation; uses default `harbor01.vks.lab` |
-| `app-custom-registry` | Annotation allows `harbor02.vks.lab`, `harbor03.vks.lab` |
-
-### Step 3: Run tests
+**Kubernetes 1.35 and above** (namespaces match `k8s-1.35/restrict-registry/` manifests):
 
 ```bash
-./scripts/test-policy.sh
+kubectl apply -f ./examples/k8s-1.35/namespaces/
 ```
 
-Or apply manifests under `./examples/restrict-registry/` one by one and compare results to the table below.
+| Namespace | 1.32 path | 1.35 path | Registry |
+|-----------|-----------|-----------|----------|
+| `app-default-registry` | `examples/namespaces/` | `examples/k8s-1.35/namespaces/` | Default `vks-harbor01.vks.lab` |
+| `app-custom-registry` | `examples/namespaces/` | `examples/k8s-1.35/namespaces/` | Annotation `vks-harbor01.vks.lab` |
+| `ivt` | — | `examples/k8s-1.35/namespaces/` | Annotation `vks-harbor01.vks.lab` |
 
-## Test manifest reference
+### Step 3: Run tests (pick your cluster version)
+
+| Cluster | Command |
+|---------|---------|
+| Kubernetes **1.32 and below** | `./scripts/test-policy-1.32.sh` |
+| Kubernetes **1.35 and above** | `./scripts/test-policy-1.35.sh` |
+| Auto-detect minor version | `./scripts/test-policy.sh` |
+
+See also: [examples/k8s-1.32/README.md](./examples/k8s-1.32/README.md), [examples/k8s-1.35/README.md](./examples/k8s-1.35/README.md).
+
+## Test manifest reference (k8s-1.32 and k8s-1.35)
+
+Paths: `./examples/k8s-1.32/restrict-registry/` or `./examples/k8s-1.35/restrict-registry/`
 
 | File | Resource | Namespace | Expected |
 |------|----------|-----------|----------|
@@ -157,16 +176,40 @@ Or apply manifests under `./examples/restrict-registry/` one by one and compare 
 | `invalid-cronjob.yaml` | CronJob | `app-default-registry` | Deny |
 | `exempt-kube-system-pod.yaml` | Pod | `kube-system` | Allow (exempt) |
 
+### Extra tests for Kubernetes 1.35+ only
+
+| File | Description |
+|------|-------------|
+| `valid-deployment-ivt.yaml` | Runnable hardened nginx in `ivt` (`vks-harbor01` via annotation) |
+| `valid-deployment-ivt-port80.yaml` | Alternative if image listens on port 80 |
+| `valid-daemonset-ivt.yaml` | DaemonSet in `ivt` with restricted Pod Security |
+| `invalid-pod-ivt.yaml` | Deny wrong registry in `ivt` |
+
 ### Manual test examples
 
 ```bash
-# Should succeed
-kubectl apply -f ./examples/restrict-registry/valid-pod.yaml
+# 1.32 cluster
+kubectl apply -f ./examples/k8s-1.32/restrict-registry/valid-pod.yaml
 
-# Should fail, e.g.:
-# Error from server: ... Pod image registry is not allowed in this namespace.
-kubectl apply -f ./examples/restrict-registry/invalid-pod.yaml
+# 1.35 cluster — namespaces then workloads
+kubectl apply -f ./examples/k8s-1.35/namespaces/
+kubectl apply -f ./examples/k8s-1.35/restrict-registry/valid-deployment-ivt.yaml
+kubectl apply -f ./examples/k8s-1.35/restrict-registry/valid-daemonset-ivt.yaml
 ```
+
+## Troubleshooting: VAP passes but Pod is not Running (1.35)
+
+If `kubectl apply` succeeds but the Pod stays `CrashLoopBackOff`, the issue is **workload configuration**, not the admission policy.
+
+```bash
+kubectl -n ivt describe pod -l app=nginx-allow
+kubectl -n ivt logs -l app=nginx-allow --previous
+```
+
+| Symptom | Fix |
+|---------|-----|
+| Cannot bind port 80 / permission denied | Use `valid-deployment-ivt-port80.yaml` |
+| Read-only file system on `/var/log/nginx` | Use `valid-deployment-ivt.yaml` (includes `nginx-log` emptyDir) |
 
 ## Customize default registry
 
@@ -175,7 +218,7 @@ Edit `defaultRegistries` in `./policies/restrict-image-registry-by-namespace.yam
 ```yaml
 - name: defaultRegistries
   expression: >
-    ["harbor01.vks.lab"]
+    ["vks-harbor01.vks.lab"]
 ```
 
 Re-apply:
@@ -212,6 +255,9 @@ Edit the `exemptNamespace` array in the same file, e.g. add `kube-public`:
 ## Cleanup
 
 ```bash
+kubectl delete -f ./examples/k8s-1.32/restrict-registry/ --ignore-not-found
+kubectl delete -f ./examples/k8s-1.35/restrict-registry/ --ignore-not-found
+kubectl delete -f ./examples/k8s-1.35/namespaces/ --ignore-not-found
 kubectl delete -f ./examples/restrict-registry/ --ignore-not-found
 kubectl delete -f ./examples/namespaces/ --ignore-not-found
 kubectl delete -f ./bindings/restrict-image-registry-by-namespace-binding.yaml

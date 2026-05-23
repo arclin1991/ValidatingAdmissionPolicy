@@ -1,0 +1,13 @@
+# 1.35+: 允許 vks-harbor01（實際 workload 測試 namespace）
+# Used by: *-ivt.yaml, valid-daemonset-ivt.yaml, invalid-pod-ivt.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ivt
+  annotations:
+    policy.vks.io/allowed-registries: "vks-harbor01.vks.lab"
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

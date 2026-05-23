@@ -1,0 +1,18 @@
+﻿# 預期：建立成功
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: valid-daemonset
+  namespace: app-default-registry
+spec:
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      containers:
+        - name: agent
+          image: vks-harbor01.vks.lab/nginx/nginx:1.27

@@ -1,0 +1,30 @@
+﻿# 1.35+: VAP PASS + meets Pod Security restricted
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: valid-statefulset
+  namespace: app-default-registry
+spec:
+  serviceName: demo
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: vks-harbor01.vks.lab/nginx/nginx:1.27
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL

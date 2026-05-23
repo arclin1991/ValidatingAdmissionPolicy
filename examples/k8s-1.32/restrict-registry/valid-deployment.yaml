@@ -1,0 +1,23 @@
+﻿# 預期：建立成功
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valid-deployment
+  namespace: app-default-registry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      containers:
+        - name: app
+          image: vks-harbor01.vks.lab/nginx/nginx:1.27
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi

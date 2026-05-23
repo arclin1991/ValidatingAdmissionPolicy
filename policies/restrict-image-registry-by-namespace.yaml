@@ -42,7 +42,7 @@ spec:
     # 沒有設定 annotation 的 namespace 會使用這裡
     - name: defaultRegistries
       expression: >
-        ["harbor01.vks.lab"]
+        ["vks-harbor01.vks.lab"]
 
     # 判斷 namespace 是否有自訂 allowed-registries annotation
     - name: hasAllowedRegistryAnnotation

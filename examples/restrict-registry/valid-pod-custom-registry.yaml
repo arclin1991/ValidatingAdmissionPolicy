@@ -1,4 +1,4 @@
-# 預期：在 app-custom-registry 建立成功（使用 annotation 允許的 harbor02）
+# 預期：在 app-custom-registry 建立成功（annotation 允許 vks-harbor01）
 apiVersion: v1
 kind: Pod
 metadata:
@@ -7,7 +7,7 @@ metadata:
 spec:
   containers:
     - name: app
-      image: harbor02.vks.lab/demo/app:v1
+      image: vks-harbor01.vks.lab/nginx/nginx:1.27
       resources:
         limits:
           cpu: 100m

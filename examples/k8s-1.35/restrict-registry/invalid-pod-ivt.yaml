@@ -1,0 +1,10 @@
+# Expected: DENY in ivt (docker.io not in allowed-registries annotation)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: invalid-pod-ivt
+  namespace: ivt
+spec:
+  containers:
+    - name: app
+      image: docker.io/library/nginx:latest

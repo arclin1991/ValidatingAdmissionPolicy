@@ -1,35 +1,33 @@
 #!/usr/bin/env bash
-# Apply test manifests in order; labels show expected PASS or DENY
-set -uo pipefail
+# Run version-specific test suite (default: detect from kubectl minor version)
+set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-test_apply() {
-  local file="$1"
-  local expect="$2"
-  echo ""
-  echo "[$expect] $file"
-  kubectl apply -f "./$file" 2>&1 || true
-}
+VERSION="${1:-}"
 
-echo "Creating test namespaces..."
-kubectl apply -f ./examples/namespaces/
+if [ -z "$VERSION" ]; then
+  MINOR="$(kubectl version --output=json 2>/dev/null | sed -n 's/.*"minor": "\([^"]*\)".*/\1/p' | head -1)"
+  if [ -n "$MINOR" ] && [ "$MINOR" -ge 35 ] 2>/dev/null; then
+    VERSION="1.35"
+  else
+    VERSION="1.32"
+  fi
+  echo "Detected Kubernetes minor=$MINOR, using test-policy-$VERSION.sh"
+fi
 
-test_apply "examples/restrict-registry/valid-pod.yaml" "PASS"
-test_apply "examples/restrict-registry/invalid-pod.yaml" "DENY"
-test_apply "examples/restrict-registry/valid-pod-custom-registry.yaml" "PASS"
-test_apply "examples/restrict-registry/invalid-pod-custom-registry.yaml" "DENY"
-test_apply "examples/restrict-registry/valid-deployment.yaml" "PASS"
-test_apply "examples/restrict-registry/invalid-deployment.yaml" "DENY"
-test_apply "examples/restrict-registry/valid-statefulset.yaml" "PASS"
-test_apply "examples/restrict-registry/valid-daemonset.yaml" "PASS"
-test_apply "examples/restrict-registry/invalid-replicaset.yaml" "DENY"
-test_apply "examples/restrict-registry/valid-job.yaml" "PASS"
-test_apply "examples/restrict-registry/invalid-job.yaml" "DENY"
-test_apply "examples/restrict-registry/valid-cronjob.yaml" "PASS"
-test_apply "examples/restrict-registry/invalid-cronjob.yaml" "DENY"
-test_apply "examples/restrict-registry/exempt-kube-system-pod.yaml" "PASS (exempt)"
-
-echo ""
-echo "Test run finished. Review output above."
+case "$VERSION" in
+  1.32|le-1.32|1.32-*)
+    exec "$ROOT/scripts/test-policy-1.32.sh"
+    ;;
+  1.35|ge-1.35|1.35-*)
+    exec "$ROOT/scripts/test-policy-1.35.sh"
+    ;;
+  *)
+    echo "Usage: $0 [1.32|1.35]"
+    echo "  1.32  — examples for Kubernetes 1.32 and below"
+    echo "  1.35  — examples for Kubernetes 1.35 and above"
+    exit 1
+    ;;
+esac

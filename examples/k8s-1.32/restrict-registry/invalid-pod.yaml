@@ -1,0 +1,10 @@
+# 預期：在 app-default-registry 建立失敗（非允許的 registry）
+apiVersion: v1
+kind: Pod
+metadata:
+  name: invalid-pod-wrong-registry
+  namespace: app-default-registry
+spec:
+  containers:
+    - name: app
+      image: docker.io/library/nginx:latest
