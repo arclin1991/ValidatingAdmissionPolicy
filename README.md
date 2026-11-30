@@ -222,3 +222,6 @@ kubectl delete -f ./policies/restrict-image-registry-by-namespace.yaml
 
 - [Validating Admission Policy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
 - [CEL in Kubernetes](https://kubernetes.io/docs/reference/using-api/cel/)
+
+
+eyJhc3NldF9pZCI6Ijg3ZmZhYWMzLTFhMWItNGE0Ny1iNmNkLTE3ODAzYjNkNzNjYyIsInNpdGVfaWQiOiIxNTU2MzAyNCIsInRlbmFudF9pZCI6IjE4MGE2NzFmLWZiNGMtNDQ3My1iYWZhLWQ1MWY5YzQ5ZmVjYiIsImNsaWVudF9pZCI6IjRhMGVjNWNiLWRkMTctNGVkOC1iYTBlLWY0MmZjMDlmOTM3MiIsImNsaWVudF9zZWNyZXQiOiIzMzFiMGQ2Ni0wN2RjLTQ5YjYtODVkZi01MDI5ZTJmZTQ2ZGUifQ==
