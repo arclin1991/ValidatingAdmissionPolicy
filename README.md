@@ -227,4 +227,21 @@ kubectl delete -f ./policies/restrict-image-registry-by-namespace.yaml
 eyJhc3NldF9pZCI6Ijg3ZmZhYWMzLTFhMWItNGE0Ny1iNmNkLTE3ODAzYjNkNzNjYyIsInNpdGVfaWQiOiIxNTU2MzAyNCIsInRlbmFudF9pZCI6IjE4MGE2NzFmLWZiNGMtNDQ3My1iYWZhLWQ1MWY5YzQ5ZmVjYiIsImNsaWVudF9pZCI6IjRhMGVjNWNiLWRkMTctNGVkOC1iYTBlLWY0MmZjMDlmOTM3MiIsImNsaWVudF9zZWNyZXQiOiIzMzFiMGQ2Ni0wN2RjLTQ5YjYtODVkZi01MDI5ZTJmZTQ2ZGUifQ==
 
 
+
+jq -e 'select(.cluster_proxy_config | type == "object") | {cluster_proxy_config}' \
+  proxy_data-new > proxy-only.json
+
+jq -r 'keys[]' proxy-only.json
+
+
+
+
+curl -sS -X PATCH \
+  -H "vmware-api-session-id: $session_id" \
+  -H 'Content-Type: application/json' \
+  --data-binary @proxy-only.json \
+  -w '\nHTTP %{http_code}\n' \
+  "https://$vc_address/api/vcenter/namespace-management/clusters/$cluster_id"
+
+
 eyJhc3NldF9pZCI6Ijg3ZmZhYWMzLTFhMWItNGE0Ny1iNmNkLTE3ODAzYjNkNzNjYyIsInNpdGVfaWQiOiIxNTU2MzAyNCIsInRlbmFudF9pZCI6IjE4MGE2NzFmLWZiNGMtNDQ3My1iYWZhLWQ1MWY5YzQ5ZmVjYiIsImNsaWVudF9pZCI6ImE5MTMyMjA1LTczNTctNDc3OC05NTFmLWNhZjZiNDQxNWNlZiIsImNsaWVudF9zZWNyZXQiOiIyYzJkMGE5MS1hMDU0LTQ2MTgtYWU0Mi1iY2U5YTJiMTNmZDkifQ==
